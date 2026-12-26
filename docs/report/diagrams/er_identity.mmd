@@ -1,0 +1,26 @@
+erDiagram
+    USERS ||--|| STUDENTS : "user_id unique"
+    USERS ||--|| ALUMNI : "user_id unique"
+    USERS ||--|| RECRUITERS : "user_id unique"
+    USERS ||--|| FACULTY : "user_id unique"
+    COMPANIES ||--o{ RECRUITERS : "company_id"
+    USERS {
+        uuid id PK
+        text email UK
+        text name
+        user_role role
+        user_status status
+        boolean is_verified
+    }
+    STUDENTS {
+        bigint id PK
+        uuid user_id FK
+        text student_id UK
+        text department
+        numeric cgpa
+    }
+    FACULTY {
+        bigint id PK
+        uuid user_id FK
+        text employee_id UK
+    }

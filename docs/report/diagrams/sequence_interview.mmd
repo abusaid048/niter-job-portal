@@ -1,0 +1,14 @@
+sequenceDiagram
+    actor R as Recruiter
+    participant UI as ApplicantsPage / InterviewModal
+    participant DB as PostgreSQL
+    actor S as Student
+    R->>UI: Shortlist candidate
+    UI->>DB: UPDATE applications status = SHORTLISTED
+    DB->>DB: notify_application_status_change trigger
+    DB-->>S: In-app notification (+other participants on messages)
+    R->>UI: Schedule interview (date, time, link)
+    UI->>DB: INSERT interviews row, status -> INTERVIEW_SCHEDULED
+    DB->>DB: notify_interview_scheduled + call_send_email
+    DB-->>S: Notification and email attempt
+    Note over DB,S: Hourly cron reminds interviews within 24h (deduped)

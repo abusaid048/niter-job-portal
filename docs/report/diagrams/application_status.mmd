@@ -1,0 +1,10 @@
+flowchart LR
+    A[APPLIED] --> B[UNDER_REVIEW]
+    B --> C[SHORTLISTED]
+    C --> D[INTERVIEW_SCHEDULED]
+    D --> E[SELECTED]
+    B --> R[REJECTED]
+    C --> R
+    D --> R
+    A --> W[WITHDRAWN]
+    E --> P[Placement record created]

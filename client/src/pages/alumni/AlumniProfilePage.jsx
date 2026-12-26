@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, GraduationCap, Link2, Mail, Pencil, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { useAlumniProfile } from '../../hooks/useProfiles'
+import { useAlumniProfile, useProfileCompleteness } from '../../hooks/useProfiles'
 import { formatDate } from '../../utils/format'
 import { LoadingScreen } from '../../components/ui/LoadingScreen'
 
@@ -200,7 +200,7 @@ export default function AlumniProfilePage() {
   const [saving, setSaving] = useState(false)
   const [flash, setFlash] = useState(null)
   const [mode, setMode] = useState('edit')
-  const [completion, setCompletion] = useState({ percent: 0, done: 0, total: 0 })
+  const completion = useProfileCompleteness('ALUMNI', { profile })
 
   useEffect(() => {
     if (profile) {
@@ -216,22 +216,6 @@ export default function AlumniProfilePage() {
         name: profile.users?.name ?? '',
       })
     }
-  }, [profile])
-
-  useEffect(() => {
-    if (!profile) return
-    const checks = [
-      profile?.student_id,
-      profile?.graduation_year,
-      profile?.department,
-      profile?.current_company,
-      profile?.current_position,
-      profile?.industry,
-      profile?.linkedin_url,
-      profile?.bio,
-    ]
-    const done = checks.filter(Boolean).length
-    setCompletion({ percent: Math.round((done / checks.length) * 100), done, total: checks.length })
   }, [profile])
 
   if (loading) {
@@ -310,21 +294,15 @@ export default function AlumniProfilePage() {
           </div>
           <progress className="progress progress-primary mt-3 h-2.5 w-full" value={completion.percent} max="100" />
           <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-            {[
-              'Student ID',
-              'Graduation year',
-              'Department',
-              'Current company',
-              'Current position',
-              'Industry',
-              'LinkedIn URL',
-              'Bio',
-            ].map((label, i) => (
-              <span key={label} className={`badge badge-sm gap-1 ${i < completion.done ? 'badge-success' : 'badge-ghost'}`}>
-                {i < completion.done ? '✓' : '○'} {label}
+            {completion.checks.map(({ label, done }) => (
+              <span key={label} className={`badge badge-sm gap-1 ${done ? 'badge-success' : 'badge-ghost'}`}>
+                {done ? '✓' : '○'} {label}
               </span>
             ))}
           </div>
+          {completion.percent < 70 && (
+            <p className="mt-2 text-xs text-warning">You need at least 70% profile completion to apply for jobs.</p>
+          )}
         </div>
       </div>
 

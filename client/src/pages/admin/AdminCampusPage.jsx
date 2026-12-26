@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { formatDateTime } from '../../utils/format'
@@ -13,21 +13,36 @@ export default function AdminCampusPage() {
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
+  const [loadError, setLoadError] = useState(null)
 
-  useEffect(() => {
-    if (!session?.user?.id) return
-    let active = true
-    supabase
+  const activeRef = useRef(true)
+  const inFlightRef = useRef(false)
+
+  async function load() {
+    if (inFlightRef.current) return
+    inFlightRef.current = true
+    setLoading(true)
+    setLoadError(null)
+    const { data, error: err } = await supabase
       .from('campus_recruitment')
       .select('*, companies(name, location), users!requested_by(name)')
       .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        if (active) {
-          setRequests(data ?? [])
-          setLoading(false)
-        }
-      })
-    return () => { active = false }
+    inFlightRef.current = false
+    if (!activeRef.current) return
+    if (err) {
+      setLoadError(err.message)
+      setRequests([])
+    } else {
+      setRequests(data ?? [])
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    activeRef.current = true
+    if (!session?.user?.id) return
+    load()
+    return () => { activeRef.current = false }
   }, [session])
 
   async function updateStatus(id, status) {
@@ -56,7 +71,16 @@ export default function AdminCampusPage() {
       {error && <div role="alert" className="alert alert-error">{error}</div>}
       {notice && <div role="alert" className={`alert alert-${notice.type}`}>{notice.text}</div>}
 
-      {requests.length === 0 ? (
+      {loadError && (
+        <div role="alert" className="alert alert-error text-sm">
+          <span>Could not load campus recruitment requests: {loadError}</span>
+          <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={load} disabled={loading}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {requests.length === 0 && !loadError ? (
         <div className="card bg-base-100 p-10 text-center text-sm text-base-content/60 shadow-sm">No campus recruitment requests.</div>
       ) : (
         <div className="flex flex-col gap-3">

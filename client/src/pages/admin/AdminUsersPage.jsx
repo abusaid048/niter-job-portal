@@ -215,7 +215,7 @@ export default function AdminUsersPage() {
                         </button>
                       )}
                       {u.status !== 'SUSPENDED' ? (
-                        <button className="btn btn-sm btn-outline btn-error" disabled={busyId === u.id} onClick={() => setStatus(u.id, 'SUSPENDED')}>
+                        <button className="btn btn-sm btn-outline btn-error" disabled={busyId === u.id || u.id === session?.user?.id} title={u.id === session?.user?.id ? 'You cannot suspend your own account' : undefined} onClick={() => setStatus(u.id, 'SUSPENDED')}>
                           {busyId === u.id ? <span className="loading loading-spinner loading-sm" /> : 'Suspend'}
                         </button>
                       ) : (

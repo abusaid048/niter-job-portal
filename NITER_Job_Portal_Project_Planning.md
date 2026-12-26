@@ -1916,6 +1916,16 @@ The most important principle is:
 
 # 40. Current Status (October 2026 audit — see `docs/AUDIT_REPORT.md`)
 
+> **Update (Dec 2026, post-audit fixes):** the table below is the October snapshot and is
+> superseded where noted: A-01 signup escalation is fixed and deployed (`20261013000001`);
+> email Edge Functions are now service-role-only with all trigger templates mapped, but *delivery*
+> still needs operator secrets (verified Resend domain + `EMAIL_FROM`, Vault `service_role_key`,
+> `CRON_SECRET`) — see `docs/PROJECT_STATUS_AUDIT.md` B-02/B-03 and `docs/QA_TEST_PLAN.md` §15–16.
+> B-01 (status enforcement), B-04 (placements on SELECTED), B-05 (admin list errors), B-06 (route
+> code splitting), B-08 (profile-load error screen), and B-09–B-12 (cleanup/docs) are implemented;
+> browser/manual QA per `docs/QA_TEST_PLAN.md` is still outstanding — nothing below should be read
+> as live-verified until that plan is executed.
+
 | Module | Status | Evidence (one line) |
 | --- | --- | --- |
 | Auth (5 roles, guards) | Done | Login/register/reset + `ProtectedRoute` role checks verified in `client/src/App.jsx`. |
@@ -1943,6 +1953,8 @@ The most important principle is:
 | A-02 | High | Missing indexes on hot FK/filter columns (`cvs`, `education`, `experience`, `projects`, `student_skills`, `event_registrations`, `interviews`, `recommendations`, `referrals`, `alumni_*`). | `supabase/migrations/20260831000001_initial_schema.sql` (indexes section) | New migration adding the missing indexes. |
 | A-03 | High | `uploads` storage bucket not created in any migration — fresh deploys break CV/photo uploads. | `supabase/migrations/` (no `storage.buckets` insert anywhere) | New bucket-seed migration (or documented manual step) + verify RLS. |
 | A-04 | High | No tests and no CI — zero test files, no workflows; broken commits ship silently. | `client/package.json`, repo root (no `.github/`) | Add CI (lint+build); then smoke tests for auth + apply flow. |
+
+> **Status update (Dec 2026):** A-01 Fixed + deployed (`20261013000001`, verified via `supabase migration list`; exploit regression still needs the manual test in `docs/QA_TEST_PLAN.md` TC-ESC-02). A-02 Fixed + deployed (`20261014000001`). A-03 Fixed + deployed (`20261015000001` bucket seed). A-04 Partially fixed — CI workflow exists (lint+build on push/PR) but automated tests are still absent. Later issues B-01…B-12 are tracked in `docs/PROJECT_STATUS_AUDIT.md`; B-01, B-04, B-05, B-06, B-08, B-09–B-12 are implemented, B-02/B-03 code-complete pending operator secrets, none live-browser-verified yet.
 
 # 42. Roadmap
 
@@ -2016,6 +2028,8 @@ Already Done (not tasks): faculty verification, alumni profile parity, event reg
 | PD-04 | Bangla language | bn translation + language toggle. | Low | L | — |
 | PD-05 | Dark-mode toggle | User theme switch (themes already configured). | Low | S | — |
 
+> **Phase C status notes (Dec 2026):** PC-02 Done — route-level `React.lazy` splitting (entry 1,426 kB → 550 kB raw / 161 kB gzip; Recharts auto-split into report-only chunks; no `manualChunks`). PC-05 Done — `DashboardPlaceholder`, `zustand`, dead identifiers (incl. unused imports) and stray `console.log` removed; dead Edge Functions `process-approval`/`validate-upload` deleted (never deployed). PC-01 Done earlier (CI workflow). All other Phase C/D items remain open; none are marked complete without the manual QA in `docs/QA_TEST_PLAN.md`.
+
 # 43. Agent Working Rules (for future coding sessions)
 
 1. One task per session — finish the roadmap item fully before starting the next.
@@ -2032,23 +2046,25 @@ Full gap analysis and ordered roadmap: `docs/IMPLEMENTATION_PLAN.md` (executive 
 
 ## Sprint 0 — Security and stability
 
-- [ ] S0-01 Signup role allowlist
-- [ ] S0-02 FK index migration
-- [ ] S0-03 Seed uploads bucket
-- [ ] S0-04 CI workflow
-- [ ] S0-05 Silent admin list failures
-- [ ] S0-06 Replace blocking alert()
-- [ ] S0-07 Company dead-end fix
-- [ ] S0-08 Policy hygiene
-- [ ] S0-09 Cron + env correctness
-- [ ] S0-10 Rate limiting baseline
+> Status (Dec 2026): S0-01…S0-08 and S0-10 implemented (migrations in repo + deployed where applicable); S0-09 partially done — do not treat the unchecked items below as untouched, see notes.
+
+- [x] S0-01 Signup role allowlist
+- [x] S0-02 FK index migration
+- [x] S0-03 Seed uploads bucket
+- [x] S0-04 CI workflow
+- [x] S0-05 Silent admin list failures
+- [x] S0-06 Replace blocking alert()
+- [x] S0-07 Company dead-end fix
+- [x] S0-08 Policy hygiene
+- [ ] S0-09 Cron + env correctness — cron job verified active hourly; still pending operator secrets: `CRON_SECRET`, Vault `service_role_key`, verified Resend domain + `EMAIL_FROM`
+- [x] S0-10 Rate limiting baseline — documented in `docs/RATE_LIMITS.md`; dashboard limit values still to confirm (QA TC-OPS-01)
 
 ## Sprint 1 — Partial fixes and small missing pieces
 
-- [ ] S1-01 Faculty profile page
-- [ ] S1-02 Application stage tracker
-- [ ] S1-03 Placement creation pipeline
-- [ ] S1-04 Withdraw application
+- [x] S1-01 Faculty profile page
+- [x] S1-02 Application stage tracker
+- [x] S1-03 Placement creation pipeline (`20261223…` trigger; manual QA still pending)
+- [x] S1-04 Withdraw application
 - [ ] S1-05 Verification-email resend
 - [ ] S1-06 Notification preferences
 - [ ] S1-07 Event check-in

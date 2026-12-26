@@ -1,9 +1,8 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { formatDate, todayISO } from '../../utils/format'
-import { LoadingScreen } from '../../components/ui/LoadingScreen'
 import InterviewModal from '../../components/interviews/InterviewModal'
 import {
   TargetIcon,

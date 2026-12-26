@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
@@ -12,22 +12,37 @@ export default function FacultyStudentsPage() {
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState(null)
+  const [loadError, setLoadError] = useState(null)
 
-  useEffect(() => {
-    if (!session?.user?.id) return
-    let active = true
-    supabase
+  const activeRef = useRef(true)
+  const inFlightRef = useRef(false)
+
+  async function load() {
+    if (inFlightRef.current) return
+    inFlightRef.current = true
+    setLoading(true)
+    setLoadError(null)
+    const { data, error: err } = await supabase
       .from('students')
       .select('id, student_id, department, session, semester, cgpa, users(id, name, email, is_verified)')
       .order('id')
-      .then(({ data }) => {
-        if (active) {
-          setStudents(data ?? [])
-          setLoading(false)
-        }
-      })
+    inFlightRef.current = false
+    if (!activeRef.current) return
+    if (err) {
+      setLoadError(err.message)
+      setStudents([])
+    } else {
+      setStudents(data ?? [])
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    activeRef.current = true
+    if (!session?.user?.id) return
+    load()
     return () => {
-      active = false
+      activeRef.current = false
     }
   }, [session])
 
@@ -99,7 +114,16 @@ export default function FacultyStudentsPage() {
         <span className="ml-auto text-sm text-base-content/60">{visible.length} shown</span>
       </div>
 
-      {visible.length === 0 ? (
+      {loadError && (
+        <div role="alert" className="alert alert-error text-sm">
+          <span>Could not load students: {loadError}</span>
+          <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={load} disabled={loading}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {visible.length === 0 && !loadError ? (
         <div className="card bg-base-100 p-10 text-center text-sm text-base-content/60 shadow-sm">
           No students found.
         </div>

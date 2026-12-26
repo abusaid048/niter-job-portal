@@ -1,0 +1,28 @@
+erDiagram
+    COMPANIES ||--o{ JOBS : "company_id"
+    USERS ||--o{ JOBS : "posted_by"
+    JOBS ||--o{ APPLICATIONS : "job_id"
+    STUDENTS ||--o{ APPLICATIONS : "student_id"
+    ALUMNI ||--o{ APPLICATIONS : "applicant_user_id (alumni path)"
+    APPLICATIONS ||--o{ INTERVIEWS : "application_id"
+    APPLICATIONS ||--|| PLACEMENTS : "application_id unique"
+    APPLICATIONS }o--o| CVS : "cv_id"
+    JOBS {
+        bigint id PK
+        bigint company_id FK
+        job_source source_type
+        job_status status
+        employment_type employment_type
+        timestamptz deadline
+    }
+    APPLICATIONS {
+        bigint id PK
+        bigint job_id FK
+        bigint student_id FK
+        application_status status
+    }
+    PLACEMENTS {
+        bigint id PK
+        bigint application_id FK
+        date placed_on
+    }

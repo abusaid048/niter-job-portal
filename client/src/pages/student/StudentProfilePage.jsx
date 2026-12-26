@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { useStudentProfile } from '../../hooks/useProfiles'
+import { useProfileCompleteness, useStudentProfile } from '../../hooks/useProfiles'
 import { formatDate } from '../../utils/format'
 import { LoadingScreen } from '../../components/ui/LoadingScreen'
 
@@ -151,27 +151,9 @@ function Stat({ label, value }) {
 const inputCls = 'input input-bordered w-full'
 const textareaCls = 'textarea textarea-bordered w-full min-h-24'
 
-/* ---------- profile completion ---------- */
-
-function useCompletion(profile, name) {
-  return useMemo(() => {
-    const checks = [
-      ['Full name', Boolean(name?.trim())],
-      ['Student ID', Boolean(profile?.student_id?.trim())],
-      ['Department', Boolean(profile?.department)],
-      ['Session', Boolean(profile?.session)],
-      ['Semester', Boolean(String(profile?.semester ?? '').trim())],
-      ['CGPA', profile?.cgpa != null && String(profile.cgpa).trim() !== ''],
-      ['Phone', Boolean(profile?.phone?.trim())],
-      ['Bio', Boolean(profile?.bio?.trim())],
-      ['LinkedIn', Boolean(profile?.linkedin_url?.trim())],
-      ['GitHub / Portfolio', Boolean(profile?.github_url?.trim() || profile?.portfolio_url?.trim())],
-    ]
-    const done = checks.filter(([, v]) => v).length
-    const pct = Math.round((done / checks.length) * 100)
-    return { checks, done, total: checks.length, pct }
-  }, [profile, name])
-}
+/* Profile completion uses the shared 9-item definition (utils/completeness.js)
+   via useProfileCompleteness — the same items the dashboard and the
+   database 70% gate use. */
 
 /* ---------- main page ---------- */
 
@@ -224,7 +206,7 @@ export default function StudentProfilePage() {
     }
   }, [profile, loading, initialized])
 
-  const completion = useCompletion(profile, fields.name || profile?.users?.name)
+  const completion = useProfileCompleteness('STUDENT', { profile })
 
   if (loading) {
     return <LoadingScreen />
@@ -336,16 +318,19 @@ export default function StudentProfilePage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold">
                 Profile completion
-                <span className="ml-2 badge badge-primary badge-sm">{completion.pct}%</span>
+                <span className="ml-2 badge badge-primary badge-sm">{completion.percent}%</span>
               </p>
               <p className="text-xs text-base-content/60">{completion.done} of {completion.total} sections complete</p>
             </div>
-            <progress className="progress progress-primary mt-3 h-2.5 w-full" value={completion.pct} max="100" />
-            {completion.pct < 100 && (
+            <progress className="progress progress-primary mt-3 h-2.5 w-full" value={completion.percent} max="100" />
+            {completion.percent < 100 && (
               <p className="mt-2 text-xs text-base-content/60">
-                Missing: {completion.checks.filter(([, v]) => !v).map(([l]) => l).slice(0, 4).join(' · ')}
-                {completion.checks.filter(([, v]) => !v).length > 4 && ' …'}
+                Missing: {completion.checks.filter((c) => !c.done).map((c) => c.label).slice(0, 4).join(' · ')}
+                {completion.checks.filter((c) => !c.done).length > 4 && ' …'}
               </p>
+            )}
+            {completion.percent < 70 && (
+              <p className="mt-1 text-xs text-warning">You need at least 70% profile completion to apply for jobs.</p>
             )}
           </div>
 

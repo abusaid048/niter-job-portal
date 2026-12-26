@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { useAlumniProfile } from '../../hooks/useProfiles'
+import { useAlumniProfile, useProfileCompleteness } from '../../hooks/useProfiles'
 import { EVENT_TYPE, JOB_STATUS, JOB_STATUS_BADGE } from '../../utils/labels'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { LoadingScreen } from '../../components/ui/LoadingScreen'
@@ -27,6 +27,7 @@ export default function AlumniDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState(null)
   const [message, setMessage] = useState(null)
+  const completion = useProfileCompleteness('ALUMNI', { profile: alumni })
 
   useEffect(() => {
     if (!user?.id) return
@@ -106,6 +107,31 @@ export default function AlumniDashboardPage() {
           <Link to="/alumni/jobs/new" className="btn btn-primary">
             Post a job
           </Link>
+        </div>
+      </div>
+
+      <div className="card bg-base-100 shadow-sm">
+        <div className="card-body">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="card-title">Profile completeness</h2>
+            <span className={`text-2xl font-extrabold ${completion.percent >= 80 ? 'text-success' : 'text-primary'}`}>
+              {completion.loading ? '…' : `${completion.percent}%`}
+            </span>
+          </div>
+          <progress className="progress progress-primary w-full" value={completion.percent} max="100" />
+          <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
+            {completion.checks.map(({ label, done }) => (
+              <span key={label} className={`badge badge-sm gap-1 ${done ? 'badge-success' : 'badge-ghost'}`}>
+                {done ? '✓' : '○'} {label}
+              </span>
+            ))}
+          </div>
+          {completion.percent < 70 && (
+            <p className="mt-2 text-xs text-warning">
+              You need at least 70% profile completion to apply for jobs.{' '}
+              <Link to="/alumni/profile" className="link link-primary">Complete your profile</Link>
+            </p>
+          )}
         </div>
       </div>
 

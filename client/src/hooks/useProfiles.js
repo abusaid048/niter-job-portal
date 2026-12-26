@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from './useAuth'
+import { PROFILE_COMPLETION_THRESHOLD, alumniChecks, percentFromChecks, studentChecks } from '../utils/completeness'
 
 export function useStudentProfile() {
   const { session } = useAuth()
@@ -348,4 +349,136 @@ export function useStudentSkills() {
   }, [refresh])
 
   return { skills, loading, refresh }
+}
+
+// Reusable completeness for STUDENT (9-item) and ALUMNI (8-item) — see
+// utils/completeness.js for the canonical definitions mirroring the DB.
+// The headline `percent` prefers the authoritative profile_completeness
+// RPC (own-user only) and falls back to the local mirror when the RPC is
+// unavailable (e.g. before its EXECUTE grant is deployed). Callers may
+// pass an already-fetched `profile`/`counts` to avoid duplicate fetches;
+// `refresh()` re-fetches counts + RPC for a fresh eligibility check.
+export function useProfileCompleteness(role, { profile: profileOverride, counts: countsOverride } = {}) {
+  const { session } = useAuth()
+  const studentQ = useStudentProfile()
+  const alumniQ = useAlumniProfile()
+  const [counts, setCounts] = useState({ education: 0, skills: 0, experience: 0, projects: 0, cvs: 0 })
+  const [countsLoading, setCountsLoading] = useState(role === 'STUDENT')
+  const [rpcPercent, setRpcPercent] = useState(null)
+  const [rpcLoading, setRpcLoading] = useState(false)
+  const [countsVersion, setCountsVersion] = useState(0)
+  const rpcInFlightRef = useRef(false)
+
+  const profile = profileOverride !== undefined
+    ? profileOverride
+    : role === 'ALUMNI' ? alumniQ.profile : studentQ.profile
+  const profileLoading = profileOverride !== undefined ? false : role === 'ALUMNI' ? alumniQ.loading : studentQ.loading
+
+  const refreshRpc = useCallback(async () => {
+    const userId = session?.user?.id
+    if (!userId || rpcInFlightRef.current) return null
+    rpcInFlightRef.current = true
+    setRpcLoading(true)
+    const { data, error } = await supabase.rpc('profile_completeness', { p_user_id: userId })
+    rpcInFlightRef.current = false
+    setRpcLoading(false)
+    if (!error && typeof data === 'number') setRpcPercent(data)
+    return error ? null : data
+  }, [session])
+
+  useEffect(() => {
+    refreshRpc()
+  }, [refreshRpc])
+
+  // After a successful save the page refreshes its profile row, producing a
+  // new profile object. Refetch the RPC score then so the displayed %
+  // updates immediately instead of on reload (M-1). Skips the initial
+  // null→loaded transition already covered by the mount effect above
+  // (in-flight de-duplication also guards the overlap).
+  const prevProfileRef = useRef(undefined)
+  useEffect(() => {
+    if (prevProfileRef.current !== undefined && prevProfileRef.current !== profile) {
+      refreshRpc()
+    }
+    prevProfileRef.current = profile
+  }, [profile, refreshRpc])
+
+  const fetchCounts = useCallback(async (sid) => {
+    const empty = { education: 0, skills: 0, experience: 0, projects: 0, cvs: 0 }
+    if (!sid) return empty
+    const [eduR, skillsR, expR, projR, cvsR] = await Promise.all([
+      supabase.from('education').select('id', { count: 'exact', head: true }).eq('student_id', sid),
+      supabase.from('student_skills').select('id', { count: 'exact', head: true }).eq('student_id', sid),
+      supabase.from('experience').select('id', { count: 'exact', head: true }).eq('student_id', sid),
+      supabase.from('projects').select('id', { count: 'exact', head: true }).eq('student_id', sid),
+      supabase.from('cvs').select('id', { count: 'exact', head: true }).eq('student_id', sid),
+    ])
+    return {
+      education: eduR.count ?? 0,
+      skills: skillsR.count ?? 0,
+      experience: expR.count ?? 0,
+      projects: projR.count ?? 0,
+      cvs: cvsR.count ?? 0,
+    }
+  }, [])
+
+  useEffect(() => {
+    if (role !== 'STUDENT' || countsOverride !== undefined) {
+      setCountsLoading(false)
+      return
+    }
+    let active = true
+    async function loadCounts() {
+      setCountsLoading(true)
+      const fetched = await fetchCounts(profile?.id)
+      if (!active) return
+      setCounts(fetched)
+      setCountsLoading(false)
+    }
+    loadCounts()
+    return () => { active = false }
+    // Depend on the profile object, not just its id: after a save the page
+    // refreshes the profile row (new object, same id) and section counts
+    // (e.g. a first CV) must be refetched for an accurate % (M-1).
+  }, [role, countsOverride, profile, countsVersion, fetchCounts])
+
+  const effectiveCounts = countsOverride ?? counts
+  const local = percentFromChecks(role === 'ALUMNI' ? alumniChecks(profile) : studentChecks(profile, effectiveCounts))
+
+  // Fresh eligibility for apply-time checks: refetch the profile ROW
+  // directly (by session user id — correct instance regardless of any
+  // caller override), section counts and the RPC score, then return the
+  // effective percent (RPC preferred, local mirror as fallback computed
+  // from the newly fetched row, never stale closure state — M-2).
+  // DB trigger remains the final authority at INSERT.
+  const refresh = useCallback(async () => {
+    const userId = session?.user?.id
+    const table = role === 'ALUMNI' ? 'alumni' : 'students'
+    const [profileRes, rpc] = await Promise.all([
+      userId
+        ? supabase.from(table).select('*').eq('user_id', userId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      refreshRpc(),
+    ])
+    setCountsVersion((v) => v + 1)
+    if (typeof rpc === 'number') return rpc
+    // Fallback only when RPC unavailable: use the just-fetched row.
+    // On query error, keep the caller's current profile instead of
+    // treating a network failure as an empty profile.
+    const freshProfile = profileRes.error ? profile : profileRes.data
+    const freshCounts = countsOverride ?? (role === 'STUDENT' ? await fetchCounts(freshProfile?.id) : counts)
+    if (role === 'STUDENT' && countsOverride === undefined) setCounts(freshCounts)
+    const checks = role === 'ALUMNI' ? alumniChecks(freshProfile) : studentChecks(freshProfile, freshCounts)
+    return percentFromChecks(checks).percent
+  }, [role, countsOverride, profile, counts, fetchCounts, refreshRpc, session])
+
+  return {
+    ...local,
+    percent: rpcPercent ?? local.percent,
+    rpcPercent,
+    profile,
+    eligible: (rpcPercent ?? local.percent) >= PROFILE_COMPLETION_THRESHOLD,
+    loading: profileLoading || countsLoading || rpcLoading,
+    refresh,
+  }
 }

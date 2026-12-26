@@ -1,24 +1,17 @@
-import { supabase } from '../lib/supabase'
 import { APPLICATION_STATUS } from './labels'
 
-const TEMPLATES = {
-  status_change: 'status_change',
-  interview_scheduled: 'interview_scheduled',
-  job_approval: 'job_approval',
-  interview_reminder: 'interview_reminder',
-}
-
-// Best-effort transactional email. Never throws: email delivery is optional
-// and must not block the core workflow.
-export async function sendEmail(type, to, data = {}) {
-  if (!to || !TEMPLATES[type]) return
-  try {
-    await supabase.functions.invoke('send-email', {
-      body: { type, to, data },
-    })
-  } catch (err) {
-    console.warn('Email send failed (non-blocking):', err?.message ?? err)
-  }
+// Email delivery is handled exclusively by database triggers
+// (notify_application_status_change, notify_interview_scheduled,
+// notify_job_approved, notify_application_submitted,
+// notify_referral_created, notify_recommendation_created) which call
+// the send-email Edge Function server-side with the service-role key.
+//
+// The browser must NEVER invoke send-email directly (B-03): the function
+// now rejects non-service-role callers, and recipients must be derived
+// from trusted database records, not client input. This stub keeps the
+// existing fire-and-forget call sites working without sending anything.
+export async function sendEmail(/* type, to, data */) {
+  return
 }
 
 export function statusEmailMessage(newStatus) {

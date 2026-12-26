@@ -1,0 +1,36 @@
+%% Figure 3.1 — Use case diagram (NITER Job Portal)
+flowchart LR
+    subgraph Portal["NITER Job Portal"]
+        UC1[Register / login]
+        UC2[Complete profile and CV]
+        UC3[Search jobs and apply]
+        UC4[Post job for approval]
+        UC5[Screen, shortlist, schedule interview]
+        UC6[Verify student / recommend]
+        UC7[Refer student / post vacancy]
+        UC8[Approve users, companies, jobs]
+        UC9[Events and campus drives]
+        UC10[Message and notifications]
+    end
+    ST[Student] --> UC1
+    ST --> UC2
+    ST --> UC3
+    ST --> UC9
+    ST --> UC10
+    AL[Alumni] --> UC1
+    AL --> UC2
+    AL --> UC3
+    AL --> UC4
+    AL --> UC7
+    RE[Recruiter] --> UC1
+    RE --> UC4
+    RE --> UC5
+    RE --> UC9
+    RE --> UC10
+    FA[Faculty] --> UC1
+    FA --> UC6
+    FA --> UC9
+    FA --> UC10
+    AD[Admin] --> UC8
+    AD --> UC9
+    AD --> UC10

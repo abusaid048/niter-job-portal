@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
@@ -23,13 +23,30 @@ function RecommendModal({ open, student, onClose, onDone }) {
   const [form, setForm] = useState({ job_id: '', message: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const [jobsError, setJobsError] = useState(null)
+  const [jobsLoading, setJobsLoading] = useState(false)
+  const jobsInFlightRef = useRef(false)
+
+  const loadJobs = useCallback(async () => {
+    if (jobsInFlightRef.current) return
+    jobsInFlightRef.current = true
+    setJobsLoading(true)
+    setJobsError(null)
+    const { data, error: err } = await supabase.from('jobs').select('id, title').eq('status', 'PUBLISHED').order('created_at', { ascending: false }).limit(100)
+    jobsInFlightRef.current = false
+    setJobsLoading(false)
+    if (err) {
+      setJobsError(err.message)
+      setJobs([])
+    } else {
+      setJobs(data ?? [])
+    }
+  }, [])
 
   useEffect(() => {
     if (!open) return
-    supabase.from('jobs').select('id, title').eq('status', 'PUBLISHED').order('created_at', { ascending: false }).limit(100).then(({ data }) => {
-      setJobs(data ?? [])
-    })
-  }, [open])
+    loadJobs()
+  }, [open, loadJobs])
 
   if (!open) return null
 
@@ -72,6 +89,14 @@ function RecommendModal({ open, student, onClose, onDone }) {
         {error && (
           <div role="alert" className="alert alert-error mt-3 text-sm">
             {error}
+          </div>
+        )}
+        {jobsError && (
+          <div role="alert" className="alert alert-error mt-3 text-sm">
+            <span>Could not load published jobs: {jobsError}</span>
+            <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={loadJobs} disabled={jobsLoading}>
+              Retry
+            </button>
           </div>
         )}
         <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
@@ -120,46 +145,68 @@ export default function FacultyStudentReviewPage() {
   const [skills, setSkills] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [loadError, setLoadError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [recommending, setRecommending] = useState(false)
   const [notice, setNotice] = useState(null)
 
-  useEffect(() => {
-    if (!session?.user?.id) return
-    let active = true
-    async function load() {
-      const stR = await supabase.from('students').select('*, users(id, name, email, is_verified)').eq('id', studentId).maybeSingle()
-      if (!active) return
-      if (stR.error) {
-        setError(stR.error.message)
-        setLoading(false)
+  const activeRef = useRef(true)
+  const inFlightRef = useRef(false)
+
+  const load = useCallback(async () => {
+    if (inFlightRef.current) return
+    inFlightRef.current = true
+    setLoading(true)
+    setLoadError(null)
+    const stR = await supabase.from('students').select('*, users(id, name, email, is_verified)').eq('id', studentId).maybeSingle()
+    if (!activeRef.current) {
+      inFlightRef.current = false
+      return
+    }
+    if (stR.error) {
+      setError(stR.error.message)
+      setStudent(null)
+      inFlightRef.current = false
+      setLoading(false)
+      return
+    }
+    setError(null)
+    setStudent(stR.data ?? null)
+    const sid = stR.data?.id
+    if (sid) {
+      const [cvR, edR, exR, prR, skR] = await Promise.all([
+        supabase.from('cvs').select('id, title, file_path').eq('student_id', sid).order('is_default', { ascending: false }),
+        supabase.from('education').select('*').eq('student_id', sid).order('start_year', { ascending: false }),
+        supabase.from('experience').select('*').eq('student_id', sid).order('start_date', { ascending: false }),
+        supabase.from('projects').select('*').eq('student_id', sid).order('start_year', { ascending: false }),
+        supabase.from('student_skills').select('*, skills(name)').eq('student_id', sid),
+      ])
+      if (!activeRef.current) {
+        inFlightRef.current = false
         return
       }
-      setStudent(stR.data ?? null)
-      const sid = stR.data?.id
-      if (sid) {
-        const [cvR, edR, exR, prR, skR] = await Promise.all([
-          supabase.from('cvs').select('id, title, file_path').eq('student_id', sid).order('is_default', { ascending: false }),
-          supabase.from('education').select('*').eq('student_id', sid).order('start_year', { ascending: false }),
-          supabase.from('experience').select('*').eq('student_id', sid).order('start_date', { ascending: false }),
-          supabase.from('projects').select('*').eq('student_id', sid).order('start_year', { ascending: false }),
-          supabase.from('student_skills').select('*, skills(name)').eq('student_id', sid),
-        ])
-        if (active) {
-          setCvs(cvR.data ?? [])
-          setEducation(edR.data ?? [])
-          setExperience(exR.data ?? [])
-          setProjects(prR.data ?? [])
-          setSkills(skR.data ?? [])
-        }
+      const subError = [cvR, edR, exR, prR, skR].find((r) => r.error)
+      if (subError) {
+        setLoadError(subError.error.message)
       }
-      setLoading(false)
+      setCvs(cvR.data ?? [])
+      setEducation(edR.data ?? [])
+      setExperience(exR.data ?? [])
+      setProjects(prR.data ?? [])
+      setSkills(skR.data ?? [])
     }
+    inFlightRef.current = false
+    setLoading(false)
+  }, [studentId])
+
+  useEffect(() => {
+    activeRef.current = true
+    if (!session?.user?.id) return
     load()
     return () => {
-      active = false
+      activeRef.current = false
     }
-  }, [session, studentId])
+  }, [session, load])
 
   if (loading) {
     return <LoadingScreen />
@@ -168,7 +215,12 @@ export default function FacultyStudentReviewPage() {
   if (!student) {
     return (
       <div role="alert" className="alert alert-error max-w-xl">
-        {error ?? 'Student not found.'}
+        <span>{error ?? 'Student not found.'}</span>
+        {error && (
+          <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={load} disabled={loading}>
+            Retry
+          </button>
+        )}
       </div>
     )
   }
@@ -243,6 +295,15 @@ export default function FacultyStudentReviewPage() {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div role="alert" className="alert alert-error text-sm">
+          <span>Some student details could not be loaded: {loadError}</span>
+          <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={load} disabled={loading}>
+            Retry
+          </button>
+        </div>
+      )}
 
       {(error || notice) && (
         <div role="alert" className={`alert ${error ? 'alert-error' : `alert-${notice?.type === 'success' ? 'success' : 'info'}`}`}>

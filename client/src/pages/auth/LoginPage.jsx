@@ -5,10 +5,11 @@ import { useAuth } from '../../hooks/useAuth'
 import { roleHome } from '../../utils/roles'
 import { AuthLayout } from '../../components/auth/AuthLayout'
 import { LoadingScreen } from '../../components/ui/LoadingScreen'
+import { ProfileErrorScreen } from '../../components/auth/ProfileErrorScreen'
 import { Eye, EyeOff } from 'lucide-react'
 
 export default function LoginPage() {
-  const { session, role, loading, signIn } = useAuth()
+  const { session, profile, role, status, loading, signIn } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [formError, setFormError] = useState(null)
@@ -19,8 +20,14 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm()
 
-  if (loading || (session && !role)) {
+  if (loading) {
     return <LoadingScreen />
+  }
+  if (session && !profile) {
+    return <ProfileErrorScreen />
+  }
+  if (session && status && status !== 'ACTIVE') {
+    return <Navigate to="/account-status" replace />
   }
   if (session) {
     return <Navigate to={roleHome(role)} replace />

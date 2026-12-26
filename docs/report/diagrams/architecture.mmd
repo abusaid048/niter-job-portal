@@ -1,0 +1,22 @@
+flowchart TB
+    U[Browser: Student / Alumni / Recruiter / Faculty / Admin]
+    SPA[React SPA on Vercel<br/>React Router guarded routes, lazy chunks]
+    SB[Supabase Cloud]
+    DB[(PostgreSQL<br/>34 tables, RLS, triggers, RPCs)]
+    AU[Auth<br/>email/password, JWT]
+    ST[Storage<br/>private uploads bucket]
+    RT[Realtime<br/>postgres_changes]
+    EF1[Edge Function: send-email]
+    EF2[Edge Function: interview-reminders]
+    RES[Resend]
+    CRON[pg_cron hourly]
+    U --> SPA
+    SPA -->|REST / Auth / Storage| SB
+    SB --> DB
+    SB --> AU
+    SB --> ST
+    SB --> RT
+    DB -->|pg_net call_send_email| EF1
+    EF1 --> RES
+    CRON -->|HTTP hourly| EF2
+    EF2 --> DB

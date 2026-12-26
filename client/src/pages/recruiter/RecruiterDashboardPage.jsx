@@ -17,17 +17,12 @@ import {
   XCircleIcon,
   ClockIcon,
   MapPinIcon,
-  LinkIcon,
   ChevronRightIcon,
   EditIcon,
-  SearchIcon,
-  FilterIcon,
   BriefcaseIcon as JobIcon,
   UserIcon,
   EyeIcon,
   PencilIcon,
-  ExternalLinkIcon,
-  MoreHorizontalIcon,
 } from 'lucide-react'
 
 const STAT_ICONS = {
@@ -494,6 +489,20 @@ export default function RecruiterDashboardPage() {
           </div>
         </section>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDialog)}
+        title={confirmDialog?.title ?? ''}
+        message={confirmDialog?.message ?? ''}
+        confirmText={confirmDialog?.confirmText}
+        variant={confirmDialog?.variant}
+        onConfirm={() => {
+          const action = confirmDialog?.onConfirm
+          setConfirmDialog(null)
+          action?.()
+        }}
+        onCancel={() => setConfirmDialog(null)}
+      />
     </div>
   )
 }

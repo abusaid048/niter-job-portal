@@ -5,10 +5,11 @@ import { useAuth } from '../../hooks/useAuth'
 import { REGISTERABLE_ROLES, ROLE_LABELS, ROLES, roleHome } from '../../utils/roles'
 import { AuthLayout } from '../../components/auth/AuthLayout'
 import { LoadingScreen } from '../../components/ui/LoadingScreen'
+import { ProfileErrorScreen } from '../../components/auth/ProfileErrorScreen'
 import { Eye, EyeOff } from 'lucide-react'
 
 export default function RegisterPage() {
-  const { session, role, loading, signUp } = useAuth()
+  const { session, profile, role, loading, signUp } = useAuth()
   const navigate = useNavigate()
   const [formError, setFormError] = useState(null)
   const [showPassword, setShowPassword] = useState(false)
@@ -20,8 +21,11 @@ export default function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm({ defaultValues: { role: ROLES.STUDENT } })
 
-  if (loading || (session && !role)) {
+  if (loading) {
     return <LoadingScreen />
+  }
+  if (session && !profile) {
+    return <ProfileErrorScreen />
   }
   if (session) {
     return <Navigate to={roleHome(role)} replace />

@@ -1,0 +1,7 @@
+flowchart TD
+    S[Recruiter or Alumni creates job] --> D[DRAFT]
+    D --> P[Submit: PENDING_APPROVAL]
+    P -->|Admin approves| PUB[PUBLISHED]
+    P -->|Admin rejects| REJ[REJECTED]
+    PUB --> C[CLOSED / EXPIRED]
+    PUB -.->|"poster notified on approval"| N[notify_job_approved trigger]

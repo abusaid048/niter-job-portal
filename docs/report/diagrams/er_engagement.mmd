@@ -1,0 +1,22 @@
+erDiagram
+    CONVERSATIONS ||--o{ MESSAGES : "conversation_id"
+    USERS ||--o{ MESSAGES : "sender_id"
+    CONVERSATIONS ||--o{ CONVERSATION_MEMBERS : "conversation_id"
+    USERS ||--o{ NOTIFICATIONS : "user_id"
+    EVENTS ||--o{ EVENT_REGISTRATIONS : "event_id"
+    STUDENTS ||--o{ EVENT_REGISTRATIONS : "student_id"
+    FACULTY }o--o{ RECOMMENDATIONS : "faculty_id (users FK)"
+    STUDENTS ||--o{ RECOMMENDATIONS : "student_id"
+    ALUMNI ||--o{ REFERRALS : "referred student + job"
+    MESSAGES {
+        bigint id PK
+        bigint conversation_id FK
+        uuid sender_id FK
+        text body
+    }
+    NOTIFICATIONS {
+        bigint id PK
+        uuid user_id FK
+        text title
+        boolean is_read
+    }

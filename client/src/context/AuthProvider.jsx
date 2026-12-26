@@ -1,26 +1,72 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AuthContext } from './AuthContext'
 import { supabase } from '../lib/supabase'
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
+  // `loading` = initial session+profile settle. `profileLoading` = any
+  // profile fetch in flight (incl. retries). `profileError` = last fetch
+  // error message. A settled load with session && !profile means either
+  // profileError (network/DB failure) or a missing users row — both are
+  // surfaced by ProfileErrorScreen instead of an infinite spinner (B-08).
   const [loading, setLoading] = useState(true)
+  const [profileLoading, setProfileLoading] = useState(false)
+  const [profileError, setProfileError] = useState(null)
+
+  const inFlightRef = useRef(null)
+  const loadedForRef = useRef(null)
 
   const role = profile?.role ?? null
+  const status = profile?.status ?? null
 
-  async function loadProfile(userId) {
+  const loadProfile = useCallback(async (userId, { force = false } = {}) => {
     if (!userId) {
       setProfile(null)
-      return
+      setProfileError(null)
+      setProfileLoading(false)
+      loadedForRef.current = null
+      return null
     }
-    const { data } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle()
-    setProfile(data ?? null)
-  }
+    // De-duplicate concurrent loads for the same user.
+    if (inFlightRef.current?.userId === userId) {
+      return inFlightRef.current.promise
+    }
+    // Already settled for this user (e.g. TOKEN_REFRESHED): don't refetch.
+    if (!force && loadedForRef.current === userId) {
+      return null
+    }
+    setProfileLoading(true)
+    const promise = (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', userId)
+          .maybeSingle()
+        if (error) {
+          // Keep any previously loaded profile: a failed refresh must
+          // never disrupt a signed-in user over a temporary error.
+          setProfileError(error.message)
+          return null
+        }
+        setProfile(data ?? null)
+        setProfileError(null)
+        loadedForRef.current = userId
+        return data
+      } catch (err) {
+        setProfileError(err?.message ?? 'Failed to load profile')
+        return null
+      } finally {
+        setProfileLoading(false)
+        if (inFlightRef.current?.userId === userId) {
+          inFlightRef.current = null
+        }
+      }
+    })()
+    inFlightRef.current = { userId, promise }
+    return promise
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -29,23 +75,35 @@ export function AuthProvider({ children }) {
       if (!active) return
       setSession(data.session)
       await loadProfile(data.session?.user?.id)
-      setLoading(false)
+      if (active) setLoading(false)
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setSession(newSession)
-      } else {
-        setSession(newSession)
+      setSession(newSession)
+      const userId = newSession?.user?.id
+      if (!userId) {
+        loadedForRef.current = null
+        setProfile(null)
+        setProfileError(null)
+        return
       }
-      loadProfile(newSession?.user?.id)
+      if (event === 'TOKEN_REFRESHED' && loadedForRef.current === userId) {
+        return
+      }
+      loadProfile(userId)
     })
 
     return () => {
       active = false
       listener.subscription.unsubscribe()
     }
-  }, [])
+  }, [loadProfile])
+
+  const retryProfile = useCallback(() => {
+    const userId = session?.user?.id
+    if (!userId) return Promise.resolve(null)
+    return loadProfile(userId, { force: true })
+  }, [loadProfile, session])
 
   function signUp({ name, email, password, role }) {
     return supabase.auth.signUp({
@@ -80,7 +138,11 @@ export function AuthProvider({ children }) {
     session,
     profile,
     role,
+    status,
     loading,
+    profileLoading,
+    profileError,
+    retryProfile,
     signUp,
     signIn,
     signOut,

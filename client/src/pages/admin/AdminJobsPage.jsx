@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { JOB_STATUS, JOB_STATUS_BADGE, EMPLOYMENT_TYPE } from '../../utils/labels'
@@ -14,21 +14,36 @@ export default function AdminJobsPage() {
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
+  const [loadError, setLoadError] = useState(null)
 
-  useEffect(() => {
-    if (!session?.user?.id) return
-    let active = true
-    supabase
+  const activeRef = useRef(true)
+  const inFlightRef = useRef(false)
+
+  async function load() {
+    if (inFlightRef.current) return
+    inFlightRef.current = true
+    setLoading(true)
+    setLoadError(null)
+    const { data, error: err } = await supabase
       .from('jobs')
       .select('id, title, status, employment_type, location, salary_min, salary_max, vacancy_count, created_at, deadline, companies(name), users!posted_by(name, email)')
       .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        if (active) {
-          setJobs(data ?? [])
-          setLoading(false)
-        }
-      })
-    return () => { active = false }
+    inFlightRef.current = false
+    if (!activeRef.current) return
+    if (err) {
+      setLoadError(err.message)
+      setJobs([])
+    } else {
+      setJobs(data ?? [])
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    activeRef.current = true
+    if (!session?.user?.id) return
+    load()
+    return () => { activeRef.current = false }
   }, [session])
 
   const visible = useMemo(() => {
@@ -87,7 +102,16 @@ export default function AdminJobsPage() {
         <span className="ml-auto text-sm text-base-content/60">{visible.length} shown</span>
       </div>
 
-      {visible.length === 0 ? (
+      {loadError && (
+        <div role="alert" className="alert alert-error text-sm">
+          <span>Could not load jobs: {loadError}</span>
+          <button type="button" className="btn btn-sm btn-outline ml-auto" onClick={load} disabled={loading}>
+            Retry
+          </button>
+        </div>
+      )}
+
+      {visible.length === 0 && !loadError ? (
         <div className="card bg-base-100 p-10 text-center text-sm text-base-content/60 shadow-sm">No jobs found.</div>
       ) : (
         <div className="overflow-x-auto rounded-box bg-base-100 shadow-sm">

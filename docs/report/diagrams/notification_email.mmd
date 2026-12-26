@@ -1,0 +1,12 @@
+flowchart TD
+    E[Event: apply / status change / interview / referral / recommendation / message / job approved] --> T[Database trigger]
+    T --> N[notify_user: insert into notifications if ACTIVE]
+    N --> RT[Realtime postgres_changes to bell and pages]
+    T --> CE[call_send_email via pg_net, service-role key]
+    CE --> SE[send-email Edge Function]
+    SE --> RES[Resend]
+    SE --> LOG[(email_logs)]
+    C[pg_cron hourly] --> IR[interview-reminders function]
+    IR --> DEDUPE{interview_reminders row exists?}
+    DEDUPE -->|no| N2[Insert reminder notification]
+    DEDUPE -->|yes| SKIP[Skip]

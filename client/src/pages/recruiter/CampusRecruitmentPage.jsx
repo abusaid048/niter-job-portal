@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { supabase } from "../../lib/supabase";
@@ -140,7 +140,31 @@ export default function CampusRecruitmentPage() {
   const { recruiter, company, loading } = useRecruiterProfile();
   const [requests, setRequests] = useState([]);
   const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState(null);
   const [message, setMessage] = useState(null);
+  const activeRef = useRef(true);
+  const inFlightRef = useRef(false);
+
+  const loadRequests = useCallback(async (companyId) => {
+    if (!companyId || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setListLoading(true);
+    setListError(null);
+    const { data, error } = await supabase
+      .from("campus_recruitment")
+      .select("*")
+      .eq("company_id", companyId)
+      .order("created_at", { ascending: false });
+    inFlightRef.current = false;
+    if (!activeRef.current) return;
+    if (error) {
+      setListError(error.message);
+      setRequests([]);
+    } else {
+      setRequests(data ?? []);
+    }
+    setListLoading(false);
+  }, []);
   const {
     register,
     handleSubmit,
@@ -157,26 +181,16 @@ export default function CampusRecruitmentPage() {
   });
 
   useEffect(() => {
+    activeRef.current = true;
     if (!recruiter?.company_id) {
       setListLoading(false);
       return;
     }
-    let active = true;
-    supabase
-      .from("campus_recruitment")
-      .select("*")
-      .eq("company_id", recruiter.company_id)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => {
-        if (active) {
-          setRequests(data ?? []);
-          setListLoading(false);
-        }
-      });
+    loadRequests(recruiter.company_id);
     return () => {
-      active = false;
+      activeRef.current = false;
     };
-  }, [recruiter?.company_id]);
+  }, [recruiter?.company_id, loadRequests]);
 
   if (loading) return <LoadingScreen />;
 
@@ -211,12 +225,7 @@ export default function CampusRecruitmentPage() {
       type: "success",
       text: "Campus recruitment request submitted for admin approval.",
     });
-    const { data } = await supabase
-      .from("campus_recruitment")
-      .select("*")
-      .eq("company_id", recruiter.company_id)
-      .order("created_at", { ascending: false });
-    setRequests(data ?? []);
+    await loadRequests(recruiter.company_id);
   }
 
   return (
@@ -393,11 +402,24 @@ export default function CampusRecruitmentPage() {
             icon={Users}
             badge={`${requests.length} request${requests.length !== 1 ? "s" : ""} submitted`}
           >
+            {listError && (
+              <div role="alert" className="alert alert-error text-sm mb-4">
+                <span>Could not load your requests: {listError}</span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline ml-auto"
+                  onClick={() => loadRequests(recruiter.company_id)}
+                  disabled={listLoading}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             {listLoading ? (
               <div className="flex justify-center py-8">
                 <span className="loading loading-spinner loading-lg text-primary" />
               </div>
-            ) : requests.length === 0 ? (
+            ) : requests.length === 0 && !listError ? (
               <div className="text-center py-8">
                 <GraduationCap className="w-16 h-16 mx-auto mb-4 text-base-content/20" />
                 <p className="text-base-content/60">

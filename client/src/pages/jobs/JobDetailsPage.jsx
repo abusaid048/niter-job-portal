@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { useStudentProfile } from '../../hooks/useProfiles'
+import { useProfileCompleteness, useStudentProfile } from '../../hooks/useProfiles'
+import { PROFILE_COMPLETION_THRESHOLD } from '../../utils/completeness'
 import { EMPLOYMENT_TYPE, EXPERIENCE_LEVEL, JOB_DEPARTMENT } from '../../utils/labels'
 import { formatDate, formatMoney } from '../../utils/format'
 import { LoadingScreen } from '../../components/ui/LoadingScreen'
@@ -31,6 +32,9 @@ export default function JobDetailsPage() {
   const { id } = useParams()
   const { session, role } = useAuth()
   const { profile: studentProfile } = useStudentProfile()
+  const completion = useProfileCompleteness(role === 'ALUMNI' ? 'ALUMNI' : 'STUDENT', {
+    profile: role === 'STUDENT' ? studentProfile : undefined,
+  })
   const [job, setJob] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -115,6 +119,16 @@ export default function JobDetailsPage() {
     } else if (role === 'ALUMNI') {
       if (!session?.user?.id) return
       payload = { ...payload, applicant_user_id: session.user.id }
+    }
+    // Fresh eligibility check before inserting (latest profile data).
+    // The database trigger remains the final authority at INSERT.
+    if (role === 'STUDENT' || role === 'ALUMNI') {
+      const freshPercent = await completion.refresh()
+      if (freshPercent != null && freshPercent < PROFILE_COMPLETION_THRESHOLD) {
+        setApplyError(`Your profile is ${freshPercent}% complete — at least ${PROFILE_COMPLETION_THRESHOLD}% is needed to apply.`)
+        setNeedsProfile(true)
+        return
+      }
     }
     setApplyError(null)
     setNeedsProfile(false)
@@ -296,7 +310,28 @@ export default function JobDetailsPage() {
           )}
           {role === 'STUDENT' && !studentProfile && (
             <div role="alert" className="alert alert-warning mt-3 text-sm">
-              Please complete your student profile first.
+              <span>Please complete your student profile first — you need at least {PROFILE_COMPLETION_THRESHOLD}% completion to apply.</span>
+              <Link
+                to="/student/profile"
+                className="btn btn-sm btn-primary"
+                onClick={() => document.getElementById('apply-modal')?.close()}
+              >
+                Complete profile
+              </Link>
+            </div>
+          )}
+          {((role === 'STUDENT' && studentProfile) || role === 'ALUMNI') && !completion.loading && completion.percent < PROFILE_COMPLETION_THRESHOLD && (
+            <div role="alert" className="alert alert-warning mt-3 text-sm">
+              <span>
+                Your profile is {completion.percent}% complete — at least {PROFILE_COMPLETION_THRESHOLD}% is needed to apply for jobs.
+              </span>
+              <Link
+                to={role === 'ALUMNI' ? '/alumni/profile' : '/student/profile'}
+                className="btn btn-sm btn-primary"
+                onClick={() => document.getElementById('apply-modal')?.close()}
+              >
+                Complete profile
+              </Link>
             </div>
           )}
 
@@ -332,7 +367,12 @@ export default function JobDetailsPage() {
             <button
               type="submit"
               className="btn btn-primary btn-block"
-              disabled={isSubmitting || (role === 'STUDENT' && !studentProfile)}
+              disabled={
+                isSubmitting ||
+                (role === 'STUDENT' && !studentProfile) ||
+                ((role === 'STUDENT' || role === 'ALUMNI') && completion.loading) ||
+                ((role === 'STUDENT' || role === 'ALUMNI') && !completion.loading && completion.percent < PROFILE_COMPLETION_THRESHOLD)
+              }
             >
               {isSubmitting ? <span className="loading loading-spinner loading-xs" /> : 'Submit application'}
             </button>

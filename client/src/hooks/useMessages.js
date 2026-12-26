@@ -65,9 +65,7 @@ export function useConversations() {
         () => refresh(),
       )
       .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          console.log('[useConversations] Realtime subscribed')
-        } else if (status === 'CHANNEL_ERROR') {
+        if (status === 'CHANNEL_ERROR') {
           console.error('[useConversations] Realtime channel error')
         }
       })

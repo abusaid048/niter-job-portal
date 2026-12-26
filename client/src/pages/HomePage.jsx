@@ -2,12 +2,19 @@ import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { roleHome } from '../utils/roles'
 import { LoadingScreen } from '../components/ui/LoadingScreen'
+import { ProfileErrorScreen } from '../components/auth/ProfileErrorScreen'
 
 export default function HomePage() {
-  const { session, role, loading } = useAuth()
+  const { session, profile, role, status, loading } = useAuth()
 
-  if (loading || (session && !role)) {
+  if (loading) {
     return <LoadingScreen />
+  }
+  if (session && !profile) {
+    return <ProfileErrorScreen />
+  }
+  if (session && status && status !== 'ACTIVE') {
+    return <Navigate to="/account-status" replace />
   }
   if (session) {
     return <Navigate to={roleHome(role)} replace />

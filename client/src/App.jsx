@@ -1,60 +1,68 @@
+import { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthProvider'
 import { ProtectedRoute } from './components/auth/ProtectedRoute'
-import { DashboardLayout } from './components/layout/DashboardLayout'
+import { LoadingScreen } from './components/ui/LoadingScreen'
 import { ROLES } from './utils/roles'
+// Eager: the pre-login shell (landing + auth + account-status screens).
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage'
 import ResetPasswordPage from './pages/auth/ResetPasswordPage'
 import VerifyEmailPage from './pages/auth/VerifyEmailPage'
-import JobsPage from './pages/jobs/JobsPage'
-import JobDetailsPage from './pages/jobs/JobDetailsPage'
-import StudentDashboardPage from './pages/student/StudentDashboardPage'
-import ApplicationsPage from './pages/student/ApplicationsPage'
-import StudentProfilePage from './pages/student/StudentProfilePage'
-import StudentInterviewsPage from './pages/student/StudentInterviewsPage'
-import EventsPage from './pages/student/EventsPage'
-import AlumniDashboardPage from './pages/alumni/AlumniDashboardPage'
-import AlumniProfilePage from './pages/alumni/AlumniProfilePage'
-import AlumniJobFormPage from './pages/alumni/AlumniJobFormPage'
-import AlumniApplicationsPage from './pages/alumni/AlumniApplicationsPage'
-import AlumniReferralsPage from './pages/alumni/AlumniReferralsPage'
-import RecruiterDashboardPage from './pages/recruiter/RecruiterDashboardPage'
-import CompanyProfilePage from './pages/recruiter/CompanyProfilePage'
-import RecruiterJobsPage from './pages/recruiter/RecruiterJobsPage'
-import JobFormPage from './pages/recruiter/JobFormPage'
-import ApplicantsPage from './pages/recruiter/ApplicantsPage'
-import ApplicantDetailPage from './pages/recruiter/ApplicantDetailPage'
-import CampusRecruitmentPage from './pages/recruiter/CampusRecruitmentPage'
-import FacultyDashboardPage from './pages/faculty/FacultyDashboardPage'
-import FacultyProfilePage from './pages/faculty/FacultyProfilePage'
-import FacultyStudentsPage from './pages/faculty/FacultyStudentsPage'
-import FacultyStudentReviewPage from './pages/faculty/FacultyStudentReviewPage'
-import FacultyEventsPage from './pages/faculty/FacultyEventsPage'
-import FacultyReportsPage from './pages/faculty/FacultyReportsPage'
-import AdminDashboardPage from './pages/admin/AdminDashboardPage'
-import AdminUsersPage from './pages/admin/AdminUsersPage'
-import AdminJobsPage from './pages/admin/AdminJobsPage'
-import AdminCompaniesPage from './pages/admin/AdminCompaniesPage'
-import AdminApplicationsPage from './pages/admin/AdminApplicationsPage'
-import AdminInterviewsPage from './pages/admin/AdminInterviewsPage'
-import AdminEventsPage from './pages/admin/AdminEventsPage'
-import AdminReportsPage from './pages/admin/AdminReportsPage'
-import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage'
-import AdminCampusPage from './pages/admin/AdminCampusPage'
-import MessagesPage from './pages/MessagesPage'
-import MessageThreadPage from './pages/MessageThreadPage'
-import NotificationsPage from './pages/NotificationsPage'
-import DashboardPlaceholder from './pages/DashboardPlaceholder'
+import AccountStatusPage from './pages/AccountStatusPage'
 
-const placeholderDashboards = []
+// Lazy: everything behind login (incl. the dashboard layout). Each route
+// becomes its own chunk; shared deps (e.g. recharts, used only by the
+// analytics/reports pages) split automatically — no manualChunks needed.
+const DashboardLayout = lazy(() =>
+  import('./components/layout/DashboardLayout').then((m) => ({ default: m.DashboardLayout })),
+)
+const JobsPage = lazy(() => import('./pages/jobs/JobsPage'))
+const JobDetailsPage = lazy(() => import('./pages/jobs/JobDetailsPage'))
+const StudentDashboardPage = lazy(() => import('./pages/student/StudentDashboardPage'))
+const ApplicationsPage = lazy(() => import('./pages/student/ApplicationsPage'))
+const StudentProfilePage = lazy(() => import('./pages/student/StudentProfilePage'))
+const StudentInterviewsPage = lazy(() => import('./pages/student/StudentInterviewsPage'))
+const EventsPage = lazy(() => import('./pages/student/EventsPage'))
+const AlumniDashboardPage = lazy(() => import('./pages/alumni/AlumniDashboardPage'))
+const AlumniProfilePage = lazy(() => import('./pages/alumni/AlumniProfilePage'))
+const AlumniJobFormPage = lazy(() => import('./pages/alumni/AlumniJobFormPage'))
+const AlumniApplicationsPage = lazy(() => import('./pages/alumni/AlumniApplicationsPage'))
+const AlumniReferralsPage = lazy(() => import('./pages/alumni/AlumniReferralsPage'))
+const RecruiterDashboardPage = lazy(() => import('./pages/recruiter/RecruiterDashboardPage'))
+const CompanyProfilePage = lazy(() => import('./pages/recruiter/CompanyProfilePage'))
+const RecruiterJobsPage = lazy(() => import('./pages/recruiter/RecruiterJobsPage'))
+const JobFormPage = lazy(() => import('./pages/recruiter/JobFormPage'))
+const ApplicantsPage = lazy(() => import('./pages/recruiter/ApplicantsPage'))
+const ApplicantDetailPage = lazy(() => import('./pages/recruiter/ApplicantDetailPage'))
+const CampusRecruitmentPage = lazy(() => import('./pages/recruiter/CampusRecruitmentPage'))
+const FacultyDashboardPage = lazy(() => import('./pages/faculty/FacultyDashboardPage'))
+const FacultyProfilePage = lazy(() => import('./pages/faculty/FacultyProfilePage'))
+const FacultyStudentsPage = lazy(() => import('./pages/faculty/FacultyStudentsPage'))
+const FacultyStudentReviewPage = lazy(() => import('./pages/faculty/FacultyStudentReviewPage'))
+const FacultyEventsPage = lazy(() => import('./pages/faculty/FacultyEventsPage'))
+const FacultyReportsPage = lazy(() => import('./pages/faculty/FacultyReportsPage'))
+const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage'))
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'))
+const AdminJobsPage = lazy(() => import('./pages/admin/AdminJobsPage'))
+const AdminCompaniesPage = lazy(() => import('./pages/admin/AdminCompaniesPage'))
+const AdminApplicationsPage = lazy(() => import('./pages/admin/AdminApplicationsPage'))
+const AdminInterviewsPage = lazy(() => import('./pages/admin/AdminInterviewsPage'))
+const AdminEventsPage = lazy(() => import('./pages/admin/AdminEventsPage'))
+const AdminReportsPage = lazy(() => import('./pages/admin/AdminReportsPage'))
+const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage'))
+const AdminCampusPage = lazy(() => import('./pages/admin/AdminCampusPage'))
+const MessagesPage = lazy(() => import('./pages/MessagesPage'))
+const MessageThreadPage = lazy(() => import('./pages/MessageThreadPage'))
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -62,6 +70,7 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/account-status" element={<AccountStatusPage />} />
 
           <Route
             element={
@@ -235,20 +244,9 @@ export default function App() {
             <Route path="/notifications" element={<NotificationsPage />} />
           </Route>
 
-          {placeholderDashboards.map(({ path, role }) => (
-            <Route
-              key={path}
-              path={path}
-              element={
-                <ProtectedRoute allowedRoles={[role]}>
-                  <DashboardPlaceholder role={role} />
-                </ProtectedRoute>
-              }
-            />
-          ))}
-
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   )

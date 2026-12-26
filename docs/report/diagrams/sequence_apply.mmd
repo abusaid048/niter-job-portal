@@ -1,0 +1,18 @@
+sequenceDiagram
+    actor S as Student/Alumni
+    participant UI as JobDetailsPage
+    participant DB as PostgreSQL (RLS + triggers)
+    S->>UI: Open published job, choose CV, Apply
+    UI->>DB: Fetch fresh completeness percent
+    alt percent < 70%
+        UI-->>S: Show inline error, no insert attempted
+    else percent >= 70%
+        UI->>DB: INSERT application (RLS own-row check)
+        DB->>DB: guard_application_completeness trigger
+        alt duplicate (unique violation)
+            DB-->>UI: error 23505 already applied
+        else ok
+            DB->>DB: notify_application_submitted trigger
+            DB-->>UI: application created
+        end
+    end

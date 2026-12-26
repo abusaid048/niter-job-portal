@@ -8,7 +8,15 @@ project_id = "Final_year_projects"
 enabled = true
 # Port to use for the API URL.
 
+[functions.send-email]
+# Service-role JWT only (DB triggers via pg_net). In-function check also
+# requires the bearer to equal SUPABASE_SERVICE_ROLE_KEY (B-03).
+verify_jwt = true
+
 [functions.interview-reminders]
+# Cron authenticates with a shared-secret header (CRON_SECRET), not a JWT,
+# so gateway JWT verification stays disabled; the function itself enforces
+# the secret check and fails closed (401) (B-03).
 verify_jwt = false
 
 port = 54321

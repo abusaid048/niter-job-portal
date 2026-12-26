@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
-import { useStudentProfile } from '../../hooks/useProfiles'
+import { useProfileCompleteness, useStudentProfile } from '../../hooks/useProfiles'
 import { APPLICATION_BADGE, APPLICATION_STATUS } from '../../utils/labels'
 import { formatDate, todayISO } from '../../utils/format'
 import { LoadingScreen } from '../../components/ui/LoadingScreen'
@@ -96,21 +96,7 @@ export default function StudentDashboardPage() {
     [interviews],
   )
 
-  const completion = useMemo(() => {
-    const checks = [
-      { label: 'Student ID & department', done: Boolean(student?.student_id && student?.department) },
-      { label: 'Session', done: Boolean(student?.session) },
-      { label: 'Phone number', done: Boolean(student?.phone) },
-      { label: 'Bio or links', done: Boolean(student?.bio || student?.github_url || student?.linkedin_url) },
-      { label: 'Education', done: counts.education > 0 },
-      { label: 'Skills', done: counts.skills > 0 },
-      { label: 'Experience', done: counts.experience > 0 },
-      { label: 'Projects', done: counts.projects > 0 },
-      { label: 'CV', done: counts.cvs > 0 },
-    ]
-    const done = checks.filter((c) => c.done).length
-    return { checks, percent: Math.round((done / checks.length) * 100), done, total: checks.length }
-  }, [student, counts])
+  const completion = useProfileCompleteness('STUDENT', { profile: student, counts })
 
   if (profileLoading) {
     return <LoadingScreen />
